@@ -1,15 +1,18 @@
 ---
 version: 1
 created: 2026-12-08T20:35Z
-updated: 2026-12-08T20:39Z
+updated: 2026-12-09T14:26Z
 project: hand-baked-screenplay-pattern
 type: implementation-plan
 item: LIFECYCLE-P7-B2
-status: in-progress
+status: implemented
 approved: "2026-12-08"
 approved-by: project owner
 merge-authority: owner
-delivered: in-progress
+delivered: "2026-12-09"
+delivered-by: project owner
+pull-request: https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/pull/59
+merge-commit: 876c2a63203703a95c0b814d863ee9ed71512a55
 language: en-GB
 ---
 
@@ -85,3 +88,18 @@ Dependency decisions remain separate. No release was requested.
 
 Check the CI matrix, coverage and mutation job. The owner merge decision
 and verification of main and the published sample remain outstanding.
+
+### 9 December 2026
+
+The owner merged [59](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/pull/59)
+at 14:17:06 UTC as `876c2a6`. [Main CI](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/actions/runs/48321975883)
+passed on Node 20, 22 and 24. Informational coverage ran on 20 only.
+Mutation testing and upload passed. [Pages](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/actions/runs/48321975759)
+deployed this revision. The [sample](https://neocognitus70.github.io/hand-baked-screenplay-pattern/)
+returned HTTP 200 and explicitly labels its one failing scene as illustrative.
+No release or dependency change was part of this delivery.
+
+The merged tree matched the reviewed revision. The deployment identified
+that merge. In an independent export the local links resolved by exact name.
+Removing the workflow heading or index link failed the navigation check.
+Restoring each passed. Only these delivery records await review for this item.
