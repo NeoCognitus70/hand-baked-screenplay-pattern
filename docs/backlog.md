@@ -7,7 +7,8 @@
 
 # Hand-Baked Screenplay Pattern — Backlog
 
-**Version:** 20 — **HBSP-34 COMPLETE** (2026-09-03): a mutation-testing lane (Stryker, Apache-2.0)
+**Version:** 21 — one unpromoted candidate, HBSP-C1, recorded under Potential Next Steps from the portfolio verdict-script survey (P-15) on 2026-12-13; nothing else changed.
+**Version 20** — **HBSP-34 COMPLETE** (2026-09-03): a mutation-testing lane (Stryker, Apache-2.0)
 now measures test-suite *quality* rather than execution. The first baseline records a **69.57%
 mutation score against 95.99% statement coverage** — a 26-point gap that quantifies how much of the
 suite observes rather than asserts. 620 mutants killed, 235 survived, 38 uncovered, 0 errors. The
@@ -881,6 +882,17 @@ by concentration and by value: `src/abilities/http/Send.ts` first (15.79%, the c
 a validation guard with six survivors on one line), then `util.ts` (38.82%), then a judgement call on
 `ProviderConformance.ts` (91 survivors, but much of that surface is deliberately permissive). Do not
 raise `thresholds.break` until a score has held steady across several cycles.
+
+**Available but unpromoted — HBSP-C1: prove the release and package checks fail on bad input.**
+Recorded on 2026-12-13 from P-15 batch 2 of the portfolio
+[verdict-script survey](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/portfolio-docs/PORTFOLIO_VERDICT_SCRIPT_NEGATIVE_CONTROLS_SURVEY_2026-12-12.md),
+read at `6ab0feb`, under the owner-approved
+[batch 2 plan](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/docs/implementation-plans/2026-12-12_p15-phase1-batch2-sort-remaining-rows.md).
+Not promoted and not counted as outstanding. `scripts/verify-release-tag.mjs` (the release workflow's
+"Verify tag and release metadata") and `scripts/test-packed-package.mjs` (`test:package`, part of
+`verify`) have no test, so nothing proves they fail on a missing tag, a mismatched version, an
+absent CHANGELOG heading, or unintended or missing packed files. Suggested: one bad-input fixture per
+case, checked at the exit code. Suggested priority: LOW.
 
 ---
 
