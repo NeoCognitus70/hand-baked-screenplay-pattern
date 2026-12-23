@@ -80,7 +80,7 @@ async function runScene(
     await stage.actor(actorName).attemptsTo(...activities);
     stage.sceneFinishes(name, Outcome.successful());
   } catch (error) {
-    stage.sceneFinishes(name, Outcome.from(error));
+    stage.sceneFinishes(name, Outcome.fromError(error));
   }
 }
 
@@ -105,7 +105,7 @@ const SAMPLE_BANNER = [
  */
 export async function renderSampleReport(): Promise<string> {
   const stage = new Stage(
-    Cast.whereEveryoneCan(ManageData.usingAnEmptyStore()),
+    Cast.whereEachActorCan(() => [ManageData.usingAnEmptyStore()]),
     monotonicClock(),
   );
   const capture = new CapturingCrew();

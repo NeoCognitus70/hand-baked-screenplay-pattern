@@ -20,7 +20,7 @@ const passingRun: DomainEvent[] = [
 
 describe('HtmlReporter', () => {
   it('writes exactly once on test-run:finishes, to <dir>/index.html with non-empty HTML', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt('./report').withWriter(writer);
 
     for (const event of passingRun) reporter.notifyOf(event);
@@ -35,7 +35,7 @@ describe('HtmlReporter', () => {
   });
 
   it('does not write before test-run:finishes — it only buffers', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt().withWriter(writer);
 
     // Feed everything except the terminal event.
@@ -45,7 +45,7 @@ describe('HtmlReporter', () => {
   });
 
   it('defaults the directory to ./report', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt().withWriter(writer);
 
     reporter.notifyOf({ type: 'test-run:finishes', timestamp: 1 });
@@ -54,7 +54,7 @@ describe('HtmlReporter', () => {
   });
 
   it('honours a custom directory and trims a trailing separator', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt('build/reports/').withWriter(writer);
 
     reporter.notifyOf({ type: 'test-run:finishes', timestamp: 1 });
@@ -63,7 +63,7 @@ describe('HtmlReporter', () => {
   });
 
   it('clears its buffer after a write, so a second run is not double-counted', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt().withWriter(writer);
 
     // First run: the passing "Ada checks the health endpoint" scene.
@@ -91,7 +91,7 @@ describe('HtmlReporter', () => {
   });
 
   it('renders a terminal-only run (no scenes) as neutral, not a green pass', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt().withWriter(writer);
 
     reporter.notifyOf({ type: 'test-run:finishes', timestamp: 1 });
@@ -104,7 +104,7 @@ describe('HtmlReporter', () => {
   });
 
   it('reports the run outcome the buffered events describe', () => {
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const reporter = HtmlReporter.storingReportsAt().withWriter(writer);
 
     const failingRun: DomainEvent[] = [

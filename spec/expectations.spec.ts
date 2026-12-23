@@ -52,4 +52,16 @@ describe('Ensure with expectations', () => {
       AssertionError,
     );
   });
+
+  it('includes fails with AssertionError (never TypeError) for nullish or non-collection values', async () => {
+    await expect(
+      actor().attemptsTo(Ensure.that(undefined as unknown as string, includes('x'))),
+    ).rejects.toThrow(AssertionError);
+    await expect(
+      actor().attemptsTo(Ensure.that(null as unknown as string, includes('x'))),
+    ).rejects.toThrow(AssertionError);
+    await expect(
+      actor().attemptsTo(Ensure.that(42 as unknown as string, includes('4'))),
+    ).rejects.toThrow(AssertionError);
+  });
 });

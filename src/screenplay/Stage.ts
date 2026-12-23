@@ -57,7 +57,7 @@ export class Stage {
   }
 
   /**
-   * Returns the actor who most recently performed an activity.
+   * Returns the actor most recently called upon on this stage.
    */
   theActorInTheSpotlight(): Actor {
     if (!this.actorInSpotlight) {

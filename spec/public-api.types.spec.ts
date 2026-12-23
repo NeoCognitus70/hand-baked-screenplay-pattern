@@ -10,6 +10,7 @@ import {
   type HttpClient,
   type HttpRequest,
   type HttpResponse,
+  type RunStatus,
 } from '../src/index.js';
 
 /**
@@ -58,6 +59,11 @@ describe('Calculator-consumed public type baseline', () => {
       headers: { 'content-type': 'application/json' },
       body: { result: 42 },
     });
+  });
+
+  it('exports RunStatus from the package root', () => {
+    const statuses: readonly RunStatus[] = ['passed', 'failed', 'empty'];
+    expect(statuses).toEqual(['passed', 'failed', 'empty']);
   });
 });
 

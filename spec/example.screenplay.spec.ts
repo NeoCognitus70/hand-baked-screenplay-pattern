@@ -44,7 +44,10 @@ describe('End-to-end screenplay example', () => {
       Ensure.that(Recall.the('userId'), isPresent()),
       Send.a({ method: 'GET', url: '/users/1' }),
       Ensure.that(LastResponse.status(), equals(200)),
-      Ensure.that(LastResponse.body(), equals({ id: 1, email: 'ada@example.com' })),
+      Ensure.that(
+        LastResponse.body<{ id: number; email: string }>(),
+        equals({ id: 1, email: 'ada@example.com' }),
+      ),
     );
 
     // The fake transport saw exactly the requests the screenplay described.

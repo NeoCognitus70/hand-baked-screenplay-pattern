@@ -299,4 +299,33 @@ describe('buildReport', () => {
     expect(report.failed).toBe(0);
     expect(report.finishedAt).toBe(500);
   });
+
+  it('promotes a successful scene:finishes to failed when still-open activities are interrupted', () => {
+    const eventsWithOpenActivity: DomainEvent[] = [
+      { type: 'scene:starts', name: 'Scene with leaked activity', timestamp: 100 },
+      starts('Ada', '#actor starts an unfinished step', 110),
+      {
+        type: 'scene:finishes',
+        name: 'Scene with leaked activity',
+        outcome: Outcome.successful(),
+        timestamp: 150,
+      },
+      { type: 'test-run:finishes', timestamp: 160 },
+    ];
+
+    const report = buildReport(eventsWithOpenActivity);
+    const [scene] = report.scenes;
+    const [task] = scene.activities;
+
+    expect(report.status).toBe('failed');
+    expect(report.succeeded).toBe(0);
+    expect(report.failed).toBe(1);
+    expect(Outcome.isSuccessful(scene.outcome)).toBe(false);
+    expect(scene.outcome).toMatchObject({ status: 'failure', kind: 'error' });
+    expect(
+      scene.outcome.status === 'failure' ? scene.outcome.error.message : '',
+    ).toContain('Scene with leaked activity');
+    expect(Outcome.isSuccessful(task.outcome)).toBe(false);
+    expect(task.durationMs).toBe(40);
+  });
 });

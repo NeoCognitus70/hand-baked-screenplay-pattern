@@ -40,7 +40,13 @@ export function isPresent<T>(): Expectation<T> {
  * Expects a string or array to contain `expected`.
  */
 export function includes<T>(expected: T): Expectation<string | readonly T[]> {
-  return new Expectation(`include ${format(expected)}`, (actual) =>
-    typeof actual === 'string' ? actual.includes(String(expected)) : actual.includes(expected),
-  );
+  return new Expectation(`include ${format(expected)}`, (actual) => {
+    if (typeof actual === 'string') {
+      return actual.includes(String(expected));
+    }
+    if (Array.isArray(actual)) {
+      return actual.includes(expected);
+    }
+    return false;
+  });
 }
