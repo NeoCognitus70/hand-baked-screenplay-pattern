@@ -20,5 +20,5 @@
     "skipLibCheck": true
   },
   "include": ["src"],
-  "exclude": ["node_modules", "dist", "spec"]
+  "exclude": ["node_modules", "dist", "dist-sample", "spec", "src/sample"]
 }

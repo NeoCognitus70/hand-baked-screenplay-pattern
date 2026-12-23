@@ -1,16 +1,33 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { basename, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { validatePackedArtifact } from './validate-packed-artifact.mjs';
 
 const packageName = 'hand-baked-screenplay-pattern';
 const workspace = resolve('.');
-const npmCli = process.env.npm_execpath;
+const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-if (!npmCli) {
+function resolveNpmCli() {
+  if (process.env.npm_execpath && process.env.npm_execpath.endsWith('.js')) {
+    return process.env.npm_execpath;
+  }
+  const candidates = [
+    resolve(dirname(process.execPath), 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+    resolve(dirname(process.execPath), '..', 'lib', 'node_modules', 'npm', 'bin', 'npm-cli.js'),
+  ];
+  for (const candidate of candidates) {
+    if (existsSync(candidate)) {
+      return candidate;
+    }
+  }
   throw new Error('Run the package smoke through npm run test:package.');
 }
+
+const npmCli = resolveNpmCli();
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, {
@@ -46,11 +63,12 @@ async function writeJson(path, value) {
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`, 'utf8');
 }
 
-async function installPackedArtifact(fixtureDirectory, tarball) {
+async function installPackedArtifact(fixtureDirectory, tarball, extraManifestFields = {}) {
   await mkdir(fixtureDirectory, { recursive: true });
   await writeJson(join(fixtureDirectory, 'package.json'), {
     private: true,
     version: '0.0.0',
+    ...extraManifestFields,
   });
 
   runNpm(
@@ -67,7 +85,7 @@ async function installPackedArtifact(fixtureDirectory, tarball) {
 }
 
 async function runTypeSmoke(fixtureDirectory, sourceFile) {
-  const typescript = resolve(workspace, 'node_modules', 'typescript', 'bin', 'tsc');
+  const typescript = resolve(repoRoot, 'node_modules', 'typescript', 'bin', 'tsc');
   run(
     process.execPath,
     [
@@ -90,7 +108,7 @@ async function runTypeSmoke(fixtureDirectory, sourceFile) {
 const temporaryRoot = await mkdtemp(join(tmpdir(), 'hbsp-package-smoke-'));
 
 try {
-  const manifest = JSON.parse(await readFile('package.json', 'utf8'));
+  const manifest = JSON.parse(await readFile(join(workspace, 'package.json'), 'utf8'));
   const packDirectory = join(temporaryRoot, 'pack');
   await mkdir(packDirectory);
 
@@ -104,52 +122,14 @@ try {
   const [packed] = JSON.parse(packOutput);
   const tarball = join(packDirectory, packed.filename);
 
-  if (packed.id !== `${packageName}@${manifest.version}`) {
-    throw new Error(`Packed unexpected package: ${packed.id}`);
-  }
-
-  const intendedTopLevelFiles = new Set([
-    'CHANGELOG.md',
-    'LICENSE',
-    'README.md',
-    'package.json',
-  ]);
-  const unexpectedFiles = packed.files
-    .map(({ path }) => path)
-    .filter((path) => !path.startsWith('dist/') && !intendedTopLevelFiles.has(path));
-
-  if (unexpectedFiles.length > 0) {
-    throw new Error(`Packed unintended files: ${unexpectedFiles.join(', ')}`);
-  }
-
-  const packedPaths = new Set(packed.files.map(({ path }) => path));
-  for (const requiredPath of [
-    'CHANGELOG.md',
-    'LICENSE',
-    'README.md',
-    'package.json',
-    'dist/index.d.ts',
-    'dist/index.js',
-    'dist/cjs/index.d.ts',
-    'dist/cjs/index.js',
-    'dist/cjs/package.json',
-  ]) {
-    if (!packedPaths.has(requiredPath)) {
-      throw new Error(`Packed artifact is missing ${requiredPath}.`);
-    }
-  }
-
-  if (manifest.dependencies && Object.keys(manifest.dependencies).length > 0) {
-    throw new Error('The runtime package must retain zero dependencies.');
-  }
+  validatePackedArtifact({ packed, manifest, packageName });
 
   const esmFixture = join(temporaryRoot, 'esm-consumer');
-  await installPackedArtifact(esmFixture, tarball);
-  await writeJson(join(esmFixture, 'package.json'), {
-    private: true,
-    version: '0.0.0',
-    type: 'module',
-  });
+  await installPackedArtifact(esmFixture, tarball, { type: 'module' });
+  const esmManifest = JSON.parse(await readFile(join(esmFixture, 'package.json'), 'utf8'));
+  if (esmManifest.type !== 'module' || !esmManifest.dependencies?.[packageName]) {
+    throw new Error('ESM fixture package.json lost type:module or installed dependency.');
+  }
   await writeFile(
     join(esmFixture, 'runtime.mjs'),
     `import { AbilityToken, Cast, Question, Stage, providerConformanceCases } from '${packageName}';
@@ -176,6 +156,7 @@ if (answer !== 42 || providerConformanceCases.length === 0) {
   type Actor,
   type ConformanceProvider,
   type QuestionLike,
+  type RunStatus,
 } from '${packageName}';
 
 type Memory = { answer: number };
@@ -185,7 +166,8 @@ const actor: Actor = stage.actor('Ada');
 const question: QuestionLike<number> = Question.about('the answer', candidate => candidate.abilityTo(MemoryToken).answer);
 const answer: Promise<number> = actor.answer(question);
 const provider: ConformanceProvider | undefined = undefined;
-void [answer, provider];
+const status: RunStatus = 'passed';
+void [answer, provider, status];
 `,
     'utf8',
   );
@@ -225,7 +207,8 @@ const actor: HBSP.Actor = stage.actor('Ada');
 const question: HBSP.QuestionLike<number> = HBSP.Question.about('the answer', candidate => candidate.abilityTo(MemoryToken).answer);
 const answer: Promise<number> = actor.answer(question);
 const provider: HBSP.ConformanceProvider | undefined = undefined;
-void [answer, provider];
+const status: HBSP.RunStatus = 'passed';
+void [answer, provider, status];
 `,
     'utf8',
   );
