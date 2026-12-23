@@ -512,4 +512,19 @@ describe('workflow governance negative controls', () => {
       /verify-and-pack.*contents: write/i,
     );
   });
+
+  it('passes against all committed GitHub Actions workflows in .github/workflows/', async () => {
+    const workflowFiles = ['ci.yml', 'dependency-audit.yml', 'pages.yml', 'release.yml'];
+    for (const filename of workflowFiles) {
+      const content = await readFile(resolve(REPO_ROOT, '.github', 'workflows', filename), 'utf8');
+      expect(validateWorkflowGovernance(filename, content), filename).toEqual([]);
+    }
+
+    const releaseYaml = await readFile(resolve(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+    expect(releaseYaml).toContain('verify-and-pack:');
+    expect(releaseYaml).toContain('publish:');
+    expect(releaseYaml).toContain(
+      "if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && inputs.dry_run != true",
+    );
+  });
 });
