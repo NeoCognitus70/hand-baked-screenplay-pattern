@@ -37,3 +37,11 @@ More guides will be added here over time.
 - [Calculator compatibility baseline](./compatibility.md) — the package-root
   runtime and type surface protected during the provider-first iteration, plus
   its additive-change and deprecation policy.
+
+## Security and release governance
+
+- [Dependency audit policy](./dependency-audit-policy.md) - zero-runtime-dependency
+  boundary, fail-closed `npm run audit:ci` thresholds, weekly scheduled audit
+  workflow, active policy exceptions, and manifest override removal triggers.
+- [Releasing](./releasing.md) - immutable GitHub release channel, split
+  read-only/publish release workflow, metadata checks, and tarball exclusions.

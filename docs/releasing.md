@@ -50,11 +50,16 @@ existed):
    git push origin vX.Y.Z
    ```
 
-   The pushed tag starts the workflow. It rejects a tag that differs from
-   `package.json`, requires a matching CHANGELOG heading, repeats `npm run
-   verify`, packs with lifecycle scripts disabled only after that gate, writes
-   the SHA-256 checksum, and creates the matching GitHub release. Do not create
-   a second manual release in parallel.
+   The pushed tag starts the workflow, which is split into two least-privilege jobs:
+   1. `verify-and-pack` (`permissions: contents: read`): enforces strict `vX.Y.Z`
+      SemVer tag format matching `package.json`, requires both a dated
+      `## [X.Y.Z] - YYYY-MM-DD` heading and a `[X.Y.Z]: https://...` compare/release
+      link in `CHANGELOG.md` (`scripts/verify-release-tag.mjs`), repeats `npm run
+      verify`, packs with lifecycle scripts disabled only after that gate, writes
+      the SHA-256 checksum, and uploads `release/` as a workflow artifact.
+   2. `publish` (`permissions: contents: write`, running only on tag pushes when
+      `inputs.dry_run != true`): downloads the packed artifact and creates the
+      matching GitHub release. Do not create a second manual release in parallel.
 
 5. **Confirm the immutable record:**
 
@@ -80,8 +85,11 @@ triggering `prepack` a second time after that successful gate:
 npm pack --dry-run --ignore-scripts
 ```
 
-Only `package.json`, `LICENSE`, `README.md`, `CHANGELOG.md`, and `dist/**` belong
-in the artifact. Runtime `dependencies` must remain absent.
+Only `package.json`, `LICENSE`, `README.md`, `CHANGELOG.md`, and compiled
+runtime/declaration files under `dist/**` belong in the artifact. Sample files
+(`dist/**/sample/**`), source/declaration maps (`dist/**/*.map`), and runtime
+`dependencies` are excluded and rejected by `scripts/validate-packed-artifact.mjs`
+and `npm run test:package`.
 
 ## Manual build and packaging verification (dry run)
 
@@ -91,4 +99,4 @@ The release workflow supports `workflow_dispatch` with a `dry_run` input (defaul
 gh workflow run release.yml --ref main -f dry_run=true
 ```
 
-In dry-run mode, the workflow runs `npm ci`, full `npm run verify` (typecheck, dual ESM/CJS build, unit tests, and packed package smoke fixtures), builds the tarball with `npm pack`, and calculates the SHA-256 checksum. This confirms packaging health and establishes a verified run record on `main` without creating or modifying GitHub releases.
+In dry-run mode, only the read-only `verify-and-pack` job (`permissions: contents: read`) executes: it runs `npm ci`, full `npm run verify` (typecheck, dual ESM/CJS build, unit tests, and packed package smoke fixtures), builds the tarball with `npm pack`, calculates the SHA-256 checksum, and uploads the build artifact. The `publish` job (`permissions: contents: write`) is skipped completely, confirming packaging health and establishing a verified run record on `main` without holding write permissions or modifying GitHub releases.

@@ -45,8 +45,9 @@ When starting, resuming or delegating work, answer these questions.
 
 Use the [CI workflow](.github/workflows/ci.yml) for the exact steps and pins.
 
-Run `npm ci` and `npm run verify`. Check the Node 20, 22 and 24 matrix,
-including type checks, builds, tests and packaged consumers. Report coverage
+Run `npm ci`, `npm run verify`, and `npm run audit:ci`. Check the Node 20, 22 and 24 matrix,
+including type checks, builds, tests, packaged consumers, and dependency audit policy
+([`docs/dependency-audit-policy.md`](docs/dependency-audit-policy.md)). Report coverage
 and mutation scores as informational. Investigate failed jobs even when a
 score has no threshold. Verify the sample from the [Pages workflow](.github/workflows/pages.yml)
 on main. Follow the [release rules](docs/releasing.md) only under separate
@@ -340,7 +341,8 @@ It is an **illustrative sample generated from fixed sample data** — not a live
 current CI result, and independent of Serenity/JS. It is produced deterministically
 by `renderSampleReport()` (`src/sample/sampleReport.ts`), which drives a small cast
 through a dedicated `Stage` with an injected monotonic clock so the output is
-byte-stable. `npm run report:sample` builds the library and writes
+byte-stable. `npm run report:sample` compiles the isolated sample bundle into
+`dist-sample/` (keeping `src/sample/` out of packaged `dist/`) and writes
 `report/index.html`; the `Pages` workflow publishes that file on pushes to `main`
 after `npm run verify` passes (the sample's byte-stability, content and
 self-containment are checked in `spec/sample-report.spec.ts`). The sample module is
@@ -370,7 +372,9 @@ spec/            Vitest specs, including end-to-end worked examples
 | `npm test`             | Run the Vitest suite. |
 | `npm run test:package` | Pack and install into clean ESM/CommonJS runtime and type fixtures. |
 | `npm run verify`       | Run typecheck, build, unit tests, and both packed-package smokes. |
-| `npm run mutate`       | Mutation-test the suite with Stryker (informational; never gates). |
+| `npm run audit:ci`     | Run fail-closed dependency audit policy checks against `package-lock.json`. |
+| `npm run report:sample`| Compile isolated `dist-sample/` bundle and write `report/index.html`. |
+| `npm run mutate`       | Mutation-test the suite with Stryker (Node >= 22; score informational, CI lane fails on tool error). |
 
 Mutation testing measures whether the tests *assert* behaviour or merely *execute* it. The current
 baseline is a **69.57% mutation score against 95.99% statement coverage** — see

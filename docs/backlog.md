@@ -7,6 +7,27 @@
 
 # Hand-Baked Screenplay Pattern — Backlog
 
+**Version:** 22 - **HBSP-36 IMPLEMENTED (PR branch, awaiting owner merge)** (2026-12-23): consolidated
+`XPS-01` Tranche 3 remediation closing candidate **HBSP-C1** and every actionable finding (`Risks 1-7`)
+from the Antigravity Gemini 4 v1 code review (PR #62). Cleared all 12 fixable live dev-toolchain
+`npm audit` advisories (`0` production, `0` Critical, `0` High) with a narrowed parent-scoped
+`overrides["typed-rest-client"].qs: "^6.17.2"` and dated 90-day dev-only moderate policy exception
+`DAP-001` for Stryker's transitive `minimatch@10.2.6` (Decision `H-1(a)`, recorded in
+[`docs/dependency-audit-policy.md`](./dependency-audit-policy.md)). Added weekly scheduled
+`.github/workflows/dependency-audit.yml` (`XPS-01` D6), fail-closed `scripts/check-dependency-audit.mjs`
+(`npm run audit:ci`), split least-privilege `.github/workflows/release.yml`, and pinned all four
+workflows to live-verified 40-character Node 24 Action SHAs with `persist-credentials: false` and
+`timeout-minutes`. Fixed `deepEqual`, async nested `Answerable` / falsy throws in `Actor`, nullish
+`includes`, missing `RunStatus` package-root export, interrupted-activity scene promotion in
+`buildReport`, `sampleReport.ts` per-actor `Cast` + `Outcome.fromError`, and `renderHtml.ts` /
+`Stage.ts` polish. Isolated `src/sample` into `tsconfig.sample.json` (`dist-sample/`), excluded
+`*.map` and `sample/` from the tarball (`320 -> 181` files), fixed `tsconfig.spec.json` `"exclude"` so
+`npm run typecheck` checks `spec/`, expanded `spec/public-api.spec.ts` to all 43 runtime exports, and
+added `spec/release-and-package-scripts.spec.ts` (`HBSP-C1`). Immutable `v0.3.0` stays frozen
+(Decision `H-2(a)`). Also reconciles previously delivered **HBSP-35** (PR #58) and
+**LIFECYCLE-P7-B2** (PRs #59-#60). Suite is green at **20 files / 165 tests** (96.52% stmts /
+91.80% branch). Outstanding items remain **0**.
+
 **Version:** 21 — one unpromoted candidate, HBSP-C1, recorded under Potential Next Steps from the portfolio verdict-script survey (P-15) on 2026-12-13; nothing else changed.
 **Version 20** — **HBSP-34 COMPLETE** (2026-09-03): a mutation-testing lane (Stryker, Apache-2.0)
 now measures test-suite *quality* rather than execution. The first baseline records a **69.57%
@@ -20,8 +41,10 @@ CI step is deliberately not `continue-on-error`, because with no break threshold
 means Stryker itself failed. The first CI run proved the point by going green while producing
 nothing (job pinned to Node 20; Stryker requires ≥22), which is the failure mode the final
 configuration prevents. Adding
-Stryker introduced three transitive dev-only advisories; all are cleared and `npm audit` reports
-**0 vulnerabilities**. Remediation of the 235 survivors is **not** promoted — see *Potential Next
+Stryker introduced three transitive dev-only advisories; all were cleared as of 2026-09-03 when
+`npm audit` reported **0 vulnerabilities** (see **HBSP-36** and
+[`docs/dependency-audit-policy.md`](./dependency-audit-policy.md) for current live audit status).
+Remediation of the 235 survivors is **not** promoted - see *Potential Next
 Steps*. Outstanding items remain **0**. Details in [`docs/mutation-testing.md`](./mutation-testing.md).
 
 **Version:** 19 — **v0.3.0 RELEASED** (2026-08-17): lightweight tag `v0.3.0` points to the PR #54
@@ -90,11 +113,12 @@ against the project (CGX-01 release-truth, CGX-02 shared abilities) — the "no 
 "no outstanding items" notes below are updated accordingly. v8 recorded the CGX-01 release-truth
 reconciliation (`v0.2.0` tag + GitHub release created 2026-07-27, resolving Risk 1); v7 closed out
 review v2 (Items #17–#20 record TRIAGE-01/02/03/05; Item #16 / TRIAGE-04 landed in v6).
-**Last Updated:** 2026-08-17
-**Based on:** release baseline `3560e76` (`main`, clean and aligned with `origin/main`), the
-owner-approved provider-first promotion, accepted ADR 0001, the HBSP-29 Calculator compatibility
-baseline, and the portfolio assessment
-`project-specs/potential-project-outlines/hand-baked-screenplay-pattern-provider-switching-viability.md`.
+**Last Updated:** 2026-12-23
+**Based on:** `main` at `9d54466` (PR #62, Antigravity Gemini 4 v1 code review), owner-approved
+umbrella programme `XPS-01 v1` (Tranche 3), and owner-approved child plan
+[`HBSP-36 v1`](./implementation-plans/2026-12-23_hbsp-36-xps-01-tranche-3-remediation.md) (`H-1(a)`
+through `H-4(a)`), building on release baseline `v0.3.0` (`3560e76`), `HBSP-34`, `HBSP-35` (PR #58),
+and `LIFECYCLE-P7-B2` (PRs #59-#60).
 Prior implementation baseline: commit `2a5e93f` (PRs #35–#40 merged: CGX-01..06; `npm run verify`
 green at 104 tests, `npm audit` clean, release `v0.2.0` live); fourth review-derived worklist
 CGX-01..06 in `WORKLIST_hand-baked-screenplay-pattern.md`, derived from code review
@@ -118,7 +142,8 @@ item status — session handovers narrate; this file records.
 ## Outstanding Risks
 
 Items are ordered by priority score (highest first). The suite is gated by `npm run verify`
-(typecheck + build + vitest) on PRs and pushes to `main` via the CI workflow.
+(typecheck + build + vitest + `test:package` packed-package smokes) and `npm run audit:ci` (Node 24)
+on PRs and pushes to `main` via the CI workflow.
 
 ### Provider-first iteration (HBSP-28..33) — Promoted 2026-08-16
 
@@ -331,10 +356,13 @@ later, owner-promoted work.
       established by HBSP-12; a falling score must never fail a build.
 - [x] Run a full baseline and record the score alongside the coverage figure it should be read
       against.
-- [x] Add a CI job that runs the lane and uploads the report as an artefact, `continue-on-error` so
-      it never gates.
-- [x] Leave `npm audit` at **0 vulnerabilities** — adding tooling must not regress the clean record
-      established by HBSP-09.
+- [x] Add a CI job that runs the lane and uploads the report as an artefact; originally drafted as
+      `continue-on-error`, revised during delivery so the lane deliberately gates on tool/runtime
+      errors while the score stays informational via `thresholds.break: null` (see
+      [`docs/mutation-testing.md`](./mutation-testing.md)).
+- [x] Leave `npm audit` at **0 vulnerabilities** at delivery (2026-09-03) - adding tooling must not
+      regress the clean record established by HBSP-09. (Subsequent upstream advisories are tracked
+      and resolved under **HBSP-36** and [`docs/dependency-audit-policy.md`](./dependency-audit-policy.md).)
 - [x] Document what mutation testing measures, how to run it, the baseline, and how to read a
       surviving mutant. **Type:** test tooling + CI + docs.
 
@@ -349,10 +377,80 @@ clause can be inverted or removed and no test notices. `util.ts` (38.82%), the e
 (33.33%) and `ProviderConformance.ts` (66.42%, the largest single concentration at 91 survivors)
 follow. Adding Stryker pulled in three transitive dev-only advisories (`nanoid` high, `qs` moderate
 ×2 via `typed-rest-client`); `npm audit fix` cleared the high and a narrow `qs: ^6.16.0` override
-cleared the rest, so `npm audit` reports **0 vulnerabilities** and `npm audit --omit=dev` confirms
-nothing ships. `npm run verify` remains green at 18 files / 128 tests. Barrel files and `src/sample/`
+cleared the rest, so as of 2026-09-03 `npm audit` reported **0 vulnerabilities** and
+`npm audit --omit=dev` confirmed nothing shipped. (See **HBSP-36** and
+[`docs/dependency-audit-policy.md`](./dependency-audit-policy.md) for current live audit posture.)
+`npm run verify` remained green at 18 files / 128 tests. Barrel files and `src/sample/`
 are excluded from mutation and that exclusion is stated in the docs, because excluding files flatters
 the score.
+
+---
+
+### Maintenance, governance and Tranche 3 remediation (HBSP-35, LIFECYCLE-P7-B2, HBSP-36)
+
+#### HBSP-35: Release workflow `workflow_dispatch` dry-run verification - Score: 8 - COMPLETE 2026-11-07
+
+**Priority Score:** Security Impact (0) + Breakage Probability (3) + Maintenance Burden (5) = **8 points**
+
+**Origin:** Portfolio status audit identifying tag-only `.github/workflows/release.yml` as `NO RUNS`
+on default branch `main`; approved under
+[`2026-11-07_release-workflow-no-runs-resolution.md`](./implementation-plans/2026-11-07_release-workflow-no-runs-resolution.md).
+
+**Status:** COMPLETE 2026-11-07 via PR #58 (merged at `9c811af`). Added `workflow_dispatch` with
+`dry_run: true` default and verified run `42398269263` on `main`, restoring `Release` and overall CI
+status to GREEN without mutating `v0.3.0`.
+
+#### LIFECYCLE-P7-B2: Standalone development workflow and plan index - Score: 6 - COMPLETE 2026-12-09
+
+**Priority Score:** Security Impact (0) + Breakage Probability (1) + Maintenance Burden (5) = **6 points**
+
+**Origin:** Portfolio lifecycle Phase 7 Batch 2; approved under
+[`2026-12-08_lifecycle-p7-b2-workflow.md`](./implementation-plans/2026-12-08_lifecycle-p7-b2-workflow.md).
+
+**Status:** COMPLETE 2026-12-09 via PR #59 (merged at `876c2a6`) and delivery-record PR #60
+(merged at `6ab0feb`). Added `README.md#development-workflow`, local plan template
+`docs/templates/implementation-plan.template.md`, and `docs/implementation-plans/_index.md`.
+
+#### HBSP-36: XPS-01 Tranche 3 remediation, dev-toolchain security, core correctness, packaging and CI hardening (closes HBSP-C1) - Score: 21 - IMPLEMENTED 2026-12-23 (PR pending owner merge)
+
+**Priority Score:** Security Impact (8) + Breakage Probability (7) + Maintenance Burden (6) = **21 points**
+
+**Origin:** Portfolio umbrella programme `XPS-01 v1` (Tranche 3), Antigravity Gemini 4 v1 code review
+(PR #62, `Risks 1-7`), and P-15 verdict-script candidate `HBSP-C1`. Approved by Gary Brooks on
+`2026-12-23` under
+[`HBSP-36 v1`](./implementation-plans/2026-12-23_hbsp-36-xps-01-tranche-3-remediation.md) (`H-1(a)`,
+`H-2(a)`, `H-3(a)`, `H-4(a)`).
+
+**Acceptance criteria:**
+- [x] Clear all 12 fixable live dev-toolchain `npm audit` advisories (`vitest`/`@vitest/coverage-v8`
+      `^4.1.12`, `@stryker-mutator/*` `^10.2.0`, parent-scoped `overrides["typed-rest-client"].qs: "^6.17.2"`),
+      leaving `0` production, `0` Critical, and `0` High vulnerabilities, and record dated 90-day
+      dev-only moderate exception `DAP-001` (`minimatch@10.2.6`, review/expiry `2027-03-23`) in
+      [`docs/dependency-audit-policy.md`](./dependency-audit-policy.md).
+- [x] Add zero-dependency fail-closed `scripts/check-dependency-audit.mjs` (`npm run audit:ci`) and
+      weekly scheduled `.github/workflows/dependency-audit.yml` (Mondays 06:00 UTC, read-only).
+- [x] Fix `deepEqual` (`Date`, `RegExp`, `Map`, `Set`, prototypes, cycles), async nested `Answerable`
+      and falsy-throw normalisation in `Actor`, nullish `includes` guard, missing `RunStatus`
+      package-root export, interrupted-activity scene promotion in `buildReport`, `sampleReport.ts`
+      per-actor `Cast` + `Outcome.fromError`, and `renderHtml.ts` / `Stage.ts` polish.
+- [x] Exclude `src/sample` (`tsconfig.sample.json` -> `dist-sample/`) and `*.map` files from the
+      packed `.tgz` (`320 -> 181` files), fix `tsconfig.spec.json` `"exclude"` inheritance, harden
+      `verify-release-tag.mjs` and `test-packed-package.mjs` / `validate-packed-artifact.mjs`, expand
+      `spec/public-api.spec.ts` to all 43 runtime exports, and close `HBSP-C1` with failing negative
+      controls in `spec/release-and-package-scripts.spec.ts`.
+- [x] Split `.github/workflows/release.yml` into read-only `verify-and-pack` (`contents: read`) and
+      tag-only `publish` (`contents: write`), pin all four workflows to live-verified 40-char Node 24
+      Action SHAs with `persist-credentials: false` and `timeout-minutes`, and keep immutable `v0.3.0`
+      frozen (`H-2(a)`).
+- [x] Reconcile `docs/backlog.md` (v22), `CHANGELOG.md` (`[Unreleased]`), `README.md`,
+      `docs/releasing.md`, `docs/README.md`, implementation log and walkthrough.
+
+**Status:** IMPLEMENTED 2026-12-23 on branch `maint/hbsp-36-xps-01-tranche-3-remediation` (awaiting
+owner merge and post-merge exact-main verification). `npm run verify` green at **20 files / 165 tests**
+(96.52% stmts / 91.80% branch / 97.56% funcs / 96.75% lines), `npm run audit:ci` green (`0` prod /
+`0` Critical / `0` High / `3` dev-only moderate under `DAP-001`), packed tarball verified at `181`
+files (`0` `*.map`, `0` `sample/`, `0` runtime `dependencies`), and `npm run report:sample` byte-stable
+(`7009` bytes). **HBSP-C1** is closed.
 
 ---
 
@@ -848,8 +946,8 @@ added an interleaved Ada/Bob trace cross-referencing §6. Docs-only. Review Risk
 | HIGH (20–30) | 0 | — | — |
 | MEDIUM (10–19) | 0 | — | — |
 | LOW (0–9) | 0 | — | — |
-| **Total Outstanding** | **0** | **—** | **Provider-first sequence complete** |
-| Resolved | 34 | — | Item #1 (2026-06-13); Items #2–#7 / HBSP-09..14 (2026-06-17); Items #8–#15 / HBSP-15..22 (2026-07-07); Items #16–#20 / TRIAGE-01..05 (2026-07-19); Items #21–#26 / CGX-01..06 (2026-07-27); HBSP-27 (2026-08-04); HBSP-28..33 (2026-08-17); HBSP-34 (2026-09-03) |
+| **Total Outstanding** | **0** | **-** | **Provider-first sequence and Tranche 3 remediation complete** |
+| Resolved | 37 | - | Item #1 (2026-06-13); Items #2-#7 / HBSP-09..14 (2026-06-17); Items #8-#15 / HBSP-15..22 (2026-07-07); Items #16-#20 / TRIAGE-01..05 (2026-07-19); Items #21-#26 / CGX-01..06 (2026-07-27); HBSP-27 (2026-08-04); HBSP-28..33 (2026-08-17); HBSP-34 (2026-09-03); HBSP-35 (2026-11-07); LIFECYCLE-P7-B2 (2026-12-09); HBSP-36 / HBSP-C1 (2026-12-23) |
 
 ---
 
@@ -857,16 +955,15 @@ added an interleaved Ada/Bob trace cross-referencing §6. Docs-only. Review Risk
 
 ### HIGH Priority
 
-None. **Static HTML reporting** (Item #1) and all four review-derived cycles (Items #2–#7 /
-HBSP-09..14, Items #8–#15 / HBSP-15..22, Items #16–#20 / TRIAGE-01..05, Items #21–#26 / CGX-01..06)
-are Resolved. The fourth review (Codex GPT-5 v1) raised the project's first **MEDIUM** findings
-(Items #21–#22), both now closed. No provider-first item scores HIGH; execute the promoted MEDIUM
-sequence below before opening later portfolio phases.
+None. **Static HTML reporting** (Item #1), all review-derived cycles (Items #2-#7 / HBSP-09..14,
+Items #8-#15 / HBSP-15..22, Items #16-#20 / TRIAGE-01..05, Items #21-#26 / CGX-01..06), and
+**HBSP-36** (Antigravity Gemini 4 v1 review remediation + `XPS-01` Tranche 3) are resolved.
 
 ### MEDIUM Priority
 
-None. HBSP-28..33 are complete. Do not start Calculator Phase 2 from this backlog; promote the
-consumer-side pilot in `calculator-screenplay-bdd` only by explicit owner decision.
+None. HBSP-28..33 and HBSP-36 are complete. Do not start Calculator Phase 2 from this backlog; promote
+the consumer-side pilot in `calculator-screenplay-bdd` only by explicit owner decision. Any future
+`v0.3.1` release cut remains a separate owner decision after Tranche 3 closes (`H-2(a)`).
 
 ### LOW Priority
 
@@ -874,25 +971,22 @@ None promoted. Optional Serenity parity, Cypress integration, cross-language vec
 migrations remain deliberately unpromoted; the portfolio viability assessment is evidence, not
 authorisation outside HBSP-28..33.
 
-**Available but unpromoted — mutation-score remediation.** HBSP-34 recorded 235 surviving mutants
+**Available but unpromoted - mutation-score remediation.** HBSP-34 recorded 235 surviving mutants
 (see [`docs/mutation-testing.md`](./mutation-testing.md)). Closing them is *not* scheduled and needs
-an explicit owner decision, because chasing a mutation score produces tests that assert
-implementation detail unless it is done selectively. If it is ever promoted, the defensible order is
-by concentration and by value: `src/abilities/http/Send.ts` first (15.79%, the clearest genuine gap —
-a validation guard with six survivors on one line), then `util.ts` (38.82%), then a judgement call on
-`ProviderConformance.ts` (91 survivors, but much of that surface is deliberately permissive). Do not
-raise `thresholds.break` until a score has held steady across several cycles.
+an explicit owner decision (reaffirmed under `HBSP-36` Decision `H-3(a)`), because chasing a mutation
+score produces tests that assert implementation detail unless it is done selectively. If it is ever
+promoted, the defensible order is by concentration and by value: `src/abilities/http/Send.ts` first
+(15.79%, the clearest genuine gap - a validation guard with six survivors on one line), then `util.ts`,
+then a judgement call on `ProviderConformance.ts` (91 survivors, but much of that surface is
+deliberately permissive). Do not raise `thresholds.break` until a score has held steady across several
+cycles.
 
-**Available but unpromoted — HBSP-C1: prove the release and package checks fail on bad input.**
-Recorded on 2026-12-13 from P-15 batch 2 of the portfolio
-[verdict-script survey](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/portfolio-docs/PORTFOLIO_VERDICT_SCRIPT_NEGATIVE_CONTROLS_SURVEY_2026-12-12.md),
-read at `6ab0feb`, under the owner-approved
-[batch 2 plan](https://github.com/GBrooks1970/test-automation-portfolio/blob/main/docs/implementation-plans/2026-12-12_p15-phase1-batch2-sort-remaining-rows.md).
-Not promoted and not counted as outstanding. `scripts/verify-release-tag.mjs` (the release workflow's
-"Verify tag and release metadata") and `scripts/test-packed-package.mjs` (`test:package`, part of
-`verify`) have no test, so nothing proves they fail on a missing tag, a mismatched version, an
-absent CHANGELOG heading, or unintended or missing packed files. Suggested: one bad-input fixture per
-case, checked at the exit code. Suggested priority: LOW.
+**Closed (delivered in HBSP-36) - HBSP-C1: prove the release and package checks fail on bad input.**
+Originally recorded on 2026-12-13 from P-15 batch 2 of the portfolio verdict-script survey; promoted
+and delivered inside **HBSP-36** on 2026-12-23 via `spec/release-and-package-scripts.spec.ts`
+(isolated subprocess and unit negative controls for `verify-release-tag.mjs`,
+`test-packed-package.mjs` / `validate-packed-artifact.mjs`, `check-dependency-audit.mjs`, and
+workflow SHA/permission governance).
 
 ---
 

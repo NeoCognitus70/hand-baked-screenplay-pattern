@@ -7,6 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Mutation-testing lane (`HBSP-34`):** configured StrykerJS (`stryker.config.json`, `npm run mutate`,
+  and CI mutation lane on Node 24) with visibility-only score reporting (`thresholds.break: null`) and
+  a gating CI lane for tool/runtime errors, documented in `docs/mutation-testing.md`.
+- **Deterministic LF line endings:** added `.gitattributes` pinning LF endings across all tracked text
+  source, config, workflow, and documentation files.
+- **Release dry-run verification (`HBSP-35`):** added `workflow_dispatch` with `dry_run: true` default
+  to `.github/workflows/release.yml` so maintainers can verify packaging on `main` without publishing.
+- **Standalone development workflow (`LIFECYCLE-P7-B2`):** added `README.md#development-workflow`,
+  `docs/templates/implementation-plan.template.md`, and `docs/implementation-plans/_index.md`.
+- **Weekly scheduled dependency audit and policy (`HBSP-36`):** added `.github/workflows/dependency-audit.yml`
+  (Mondays 06:00 UTC, read-only), fail-closed `scripts/check-dependency-audit.mjs` (`npm run audit:ci`),
+  and `docs/dependency-audit-policy.md`.
+- **Verdict-script negative controls and complete API canary (`HBSP-36`, closing `HBSP-C1`):** extracted
+  `scripts/validate-packed-artifact.mjs`, isolated sample builds into `tsconfig.sample.json`
+  (`dist-sample/`), expanded `spec/public-api.spec.ts` to pin all 43 package-root runtime exports, and
+  added `spec/release-and-package-scripts.spec.ts` proving fail-closed non-zero exits for release-tag,
+  tarball, dependency-audit, and workflow-governance checks.
+
+### Changed
+
+- **Cleaner packed tarball (`HBSP-36`):** excluded `src/sample` from `tsconfig.json` and added
+  `!dist/**/*.map` and `!dist/**/sample/**` in `package.json` `"files"`, reducing the packed `.tgz`
+  from 320 to 181 clean runtime/declaration files; preserved `esmFixture/package.json` `type: "module"`
+  and installed dependency metadata in `scripts/test-packed-package.mjs` and added `type RunStatus` to
+  both ESM and CommonJS type smokes.
+- **Stricter release-tag verification (`HBSP-36`):** `scripts/verify-release-tag.mjs` now enforces
+  strict `vX.Y.Z` SemVer format, dated `## [X.Y.Z] - YYYY-MM-DD` headings, and `[X.Y.Z]: https://...`
+  compare/release links in `CHANGELOG.md`.
+- **Least-privilege SHA-pinned CI workflows (`HBSP-36`):** split `.github/workflows/release.yml` into
+  read-only `verify-and-pack` (`contents: read`) and tag-only `publish` (`contents: write`), pinned all
+  GitHub Actions across all four workflows to 40-character Node 24 commit SHAs with
+  `persist-credentials: false` and explicit `timeout-minutes`, added `npm run audit:ci` on Node 24 in
+  `ci.yml`, and set `ci.yml` concurrency `cancel-in-progress` to false on `main`.
+
+### Fixed
+
+- **Package-root `RunStatus` export (`HBSP-36`):** exported `RunStatus` from `src/reporting/index.ts`
+  (re-exported at package root), aligning the type surface with `CHANGELOG.md` and `docs/backlog.md`.
+- **`deepEqual` structural equality (`HBSP-36`):** hardened `src/util.ts` to compare `Date`
+  symmetrically (`Object.is(a.getTime(), b.getTime())`), compare `RegExp`, `Map`, and `Set` by
+  contents, reject mismatched non-plain prototypes, and guard circular object graphs with a `WeakMap`.
+- **Async nested `Answerable` and falsy throws (`HBSP-36`):** awaited `answerable` before
+  `isQuestionLike` in `Actor.answer` so `Promise<QuestionLike<T>>` and async nested questions unwrap
+  cleanly, and normalised non-`Error` throws in `Actor.attemptsTo` via `Outcome.fromError`.
+- **`includes` nullish guard (`HBSP-36`):** guarded `includes` in `src/expectations/expectations.ts`
+  with `Array.isArray(actual)` so `undefined`, `null`, and non-collection values raise `AssertionError`
+  instead of `TypeError`.
+- **Reporting crash-truth and HTML/sample polish (`HBSP-36`):** promoted scenes whose `scene:finishes`
+  carries `Outcome.successful()` to failed in `buildReport` when still-open activities were interrupted,
+  switched error wrapping in `ReportModel.ts` and `sampleReport.ts` to `Outcome.fromError`, switched
+  `sampleReport.ts` to `Cast.whereEachActorCan(...)`, added `type="button"`, `aria-label`, non-finite
+  timestamp guard, and singular `1 scene` handling in `renderHtml.ts`, and corrected
+  `Stage.theActorInTheSpotlight` JSDoc.
+- **Spec typecheck coverage (`HBSP-36`):** added explicit `"exclude"` in `tsconfig.spec.json` so
+  `npm run typecheck` actively checks all `spec/` files alongside `src/`.
+
+### Security
+
+- **Dev-toolchain dependency refresh (`HBSP-36`):** bumped `vitest` and `@vitest/coverage-v8` to
+  `^4.1.12`, bumped `@stryker-mutator/core` and `@stryker-mutator/vitest-runner` to `^10.2.0`, and
+  narrowed `package.json` `overrides` to `typed-rest-client -> qs: "^6.17.2"`, clearing all 12 fixable
+  dev-toolchain advisories (`0` production, `0` Critical, `0` High) and documenting dated 90-day
+  dev-only moderate exception `DAP-001` for Stryker's transitive `minimatch@10.2.6` in
+  `docs/dependency-audit-policy.md`.
+
 ## [0.3.0] - 2026-08-17
 
 Provider-portability contracts, a reusable conformance kit, and an immutable
