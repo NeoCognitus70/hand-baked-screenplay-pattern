@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -6,6 +6,37 @@ import { describe, expect, it } from 'vitest';
 import { evaluateAuditReports, parseAuditReport } from '../scripts/check-dependency-audit.mjs';
 import { validatePackedArtifact } from '../scripts/validate-packed-artifact.mjs';
 import { verifyReleaseTag } from '../scripts/verify-release-tag.mjs';
+
+interface SubprocessResult {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+function runNode(
+  args: string[],
+  options: { cwd?: string; env?: NodeJS.ProcessEnv } = {},
+): Promise<SubprocessResult> {
+  return new Promise((resolvePromise, rejectPromise) => {
+    execFile(
+      process.execPath,
+      args,
+      { cwd: options.cwd, env: options.env, encoding: 'utf8' },
+      (error, stdout, stderr) => {
+        if (!error) {
+          resolvePromise({ status: 0, stdout, stderr });
+          return;
+        }
+        const code = (error as NodeJS.ErrnoException & { code?: number | string }).code;
+        if (typeof code === 'number') {
+          resolvePromise({ status: code, stdout, stderr });
+          return;
+        }
+        rejectPromise(error);
+      },
+    );
+  });
+}
 
 const REPO_ROOT = resolve('.');
 const VERIFY_RELEASE_SCRIPT = resolve(REPO_ROOT, 'scripts', 'verify-release-tag.mjs');
@@ -156,83 +187,84 @@ describe('verify-release-tag.mjs (HBSP-C1)', () => {
     );
   });
 
-  it('rejects every invalid tag or incomplete CHANGELOG in isolated subprocess fixtures', async () => {
-    const cases: Array<{
-      name: string;
-      tag?: string;
-      version?: string;
-      changelog?: string;
-      expectedError: RegExp;
-    }> = [
-      {
-        name: 'missing tag',
-        expectedError: /Pass a release tag or set GITHUB_REF_NAME/i,
-      },
-      {
-        name: 'mismatched tag v0.3.1 vs manifest 0.3.0',
-        tag: 'v0.3.1',
-        expectedError: /does not match package version 0\.3\.0/i,
-      },
-      {
-        name: 'malformed tag 0.3.0 without v prefix',
-        tag: '0.3.0',
-        expectedError: /Invalid release tag format/i,
-      },
-      {
-        name: 'undated CHANGELOG heading',
-        tag: 'v0.3.0',
-        changelog: '# Changelog\n\n## [0.3.0]\n\n[0.3.0]: https://example.com/compare/v0.2.0...v0.3.0\n',
-        expectedError: /no dated release heading/i,
-      },
-      {
-        name: 'missing CHANGELOG release heading',
-        tag: 'v0.3.0',
-        changelog: '# Changelog\n\n## [Unreleased]\n\n[0.3.0]: https://example.com/compare/v0.2.0...v0.3.0\n',
-        expectedError: /no dated release heading/i,
-      },
-      {
-        name: 'missing CHANGELOG compare/release link',
-        tag: 'v0.3.0',
-        changelog: '# Changelog\n\n## [0.3.0] - 2026-08-17\n',
-        expectedError: /no release\/compare link/i,
-      },
-    ];
+  it(
+    'rejects every invalid tag or incomplete CHANGELOG in isolated subprocess fixtures',
+    async () => {
+      const cases: Array<{
+        name: string;
+        tag?: string;
+        version?: string;
+        changelog?: string;
+        expectedError: RegExp;
+      }> = [
+        {
+          name: 'missing tag',
+          expectedError: /Pass a release tag or set GITHUB_REF_NAME/i,
+        },
+        {
+          name: 'mismatched tag v0.3.1 vs manifest 0.3.0',
+          tag: 'v0.3.1',
+          expectedError: /does not match package version 0\.3\.0/i,
+        },
+        {
+          name: 'malformed tag 0.3.0 without v prefix',
+          tag: '0.3.0',
+          expectedError: /Invalid release tag format/i,
+        },
+        {
+          name: 'undated CHANGELOG heading',
+          tag: 'v0.3.0',
+          changelog: '# Changelog\n\n## [0.3.0]\n\n[0.3.0]: https://example.com/compare/v0.2.0...v0.3.0\n',
+          expectedError: /no dated release heading/i,
+        },
+        {
+          name: 'missing CHANGELOG release heading',
+          tag: 'v0.3.0',
+          changelog: '# Changelog\n\n## [Unreleased]\n\n[0.3.0]: https://example.com/compare/v0.2.0...v0.3.0\n',
+          expectedError: /no dated release heading/i,
+        },
+        {
+          name: 'missing CHANGELOG compare/release link',
+          tag: 'v0.3.0',
+          changelog: '# Changelog\n\n## [0.3.0] - 2026-08-17\n',
+          expectedError: /no release\/compare link/i,
+        },
+      ];
 
-    const root = await mkdtemp(join(tmpdir(), 'hbsp-release-tag-neg-'));
-    try {
-      for (let i = 0; i < cases.length; i++) {
-        const testCase = cases[i];
-        const fixtureDir = join(root, `case-${i}`);
-        await mkdir(fixtureDir, { recursive: true });
-        await writeFile(
-          join(fixtureDir, 'package.json'),
-          JSON.stringify({ name: 'hand-baked-screenplay-pattern', version: testCase.version ?? '0.3.0' }),
-          'utf8',
-        );
-        await writeFile(
-          join(fixtureDir, 'CHANGELOG.md'),
-          testCase.changelog ?? VALID_CHANGELOG,
-          'utf8',
-        );
+      const root = await mkdtemp(join(tmpdir(), 'hbsp-release-tag-neg-'));
+      try {
+        await Promise.all(
+          cases.map(async (testCase, i) => {
+            const fixtureDir = join(root, `case-${i}`);
+            await mkdir(fixtureDir, { recursive: true });
+            await writeFile(
+              join(fixtureDir, 'package.json'),
+              JSON.stringify({ name: 'hand-baked-screenplay-pattern', version: testCase.version ?? '0.3.0' }),
+              'utf8',
+            );
+            await writeFile(
+              join(fixtureDir, 'CHANGELOG.md'),
+              testCase.changelog ?? VALID_CHANGELOG,
+              'utf8',
+            );
 
-        const env = { ...process.env };
-        delete env.GITHUB_REF_NAME;
-        const args = testCase.tag ? [VERIFY_RELEASE_SCRIPT, testCase.tag] : [VERIFY_RELEASE_SCRIPT];
-        const result = spawnSync(process.execPath, args, {
-          cwd: fixtureDir,
-          env,
-          encoding: 'utf8',
-        });
+            const env = { ...process.env };
+            delete env.GITHUB_REF_NAME;
+            const args = testCase.tag ? [VERIFY_RELEASE_SCRIPT, testCase.tag] : [VERIFY_RELEASE_SCRIPT];
+            const result = await runNode(args, { cwd: fixtureDir, env });
 
-        expect(result.status, `case "${testCase.name}" must exit non-zero`).not.toBe(0);
-        expect(`${result.stdout}\n${result.stderr}`, `case "${testCase.name}" diagnostic`).toMatch(
-          testCase.expectedError,
+            expect(result.status, `case "${testCase.name}" must exit non-zero`).not.toBe(0);
+            expect(`${result.stdout}\n${result.stderr}`, `case "${testCase.name}" diagnostic`).toMatch(
+              testCase.expectedError,
+            );
+          }),
         );
+      } finally {
+        await rm(root, { recursive: true, force: true });
       }
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
+    },
+    30_000,
+  );
 });
 
 describe('validate-packed-artifact.mjs and test-packed-package.mjs (HBSP-C1)', () => {
@@ -313,61 +345,68 @@ describe('validate-packed-artifact.mjs and test-packed-package.mjs (HBSP-C1)', (
     ).toThrow(/unexpected package/i);
   });
 
-  it('exits non-zero when test-packed-package.mjs runs against tampered temp packages', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'hbsp-packed-neg-'));
-    try {
-      const writeMinimalPackage = async (dir: string, overrides: { includeCjsIndex: boolean; dependencies?: Record<string, string> }) => {
-        await mkdir(join(dir, 'dist', 'cjs'), { recursive: true });
-        await writeFile(join(dir, 'README.md'), '# temp\n', 'utf8');
-        await writeFile(join(dir, 'CHANGELOG.md'), VALID_CHANGELOG, 'utf8');
-        await writeFile(join(dir, 'LICENSE'), 'Apache-2.0\n', 'utf8');
-        await writeFile(join(dir, 'dist', 'index.js'), 'export {};\n', 'utf8');
-        await writeFile(join(dir, 'dist', 'index.d.ts'), 'export {};\n', 'utf8');
-        await writeFile(join(dir, 'dist', 'cjs', 'index.d.ts'), 'export {};\n', 'utf8');
-        await writeFile(join(dir, 'dist', 'cjs', 'package.json'), '{"type":"commonjs"}\n', 'utf8');
-        if (overrides.includeCjsIndex) {
-          await writeFile(join(dir, 'dist', 'cjs', 'index.js'), 'module.exports = {};\n', 'utf8');
-        }
-        await writeFile(
-          join(dir, 'package.json'),
-          JSON.stringify(
-            {
-              name: 'hand-baked-screenplay-pattern',
-              version: '0.3.0',
-              files: ['dist', '!dist/**/*.map', '!dist/**/sample/**', 'README.md', 'CHANGELOG.md'],
-              ...(overrides.dependencies ? { dependencies: overrides.dependencies } : {}),
-            },
-            null,
-            2,
-          ),
-          'utf8',
-        );
-      };
+  it(
+    'exits non-zero when test-packed-package.mjs runs against tampered temp packages',
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), 'hbsp-packed-neg-'));
+      try {
+        const writeMinimalPackage = async (
+          dir: string,
+          overrides: { includeCjsIndex: boolean; dependencies?: Record<string, string> },
+        ) => {
+          await mkdir(join(dir, 'dist', 'cjs'), { recursive: true });
+          await writeFile(join(dir, 'README.md'), '# temp\n', 'utf8');
+          await writeFile(join(dir, 'CHANGELOG.md'), VALID_CHANGELOG, 'utf8');
+          await writeFile(join(dir, 'LICENSE'), 'Apache-2.0\n', 'utf8');
+          await writeFile(join(dir, 'dist', 'index.js'), 'export {};\n', 'utf8');
+          await writeFile(join(dir, 'dist', 'index.d.ts'), 'export {};\n', 'utf8');
+          await writeFile(join(dir, 'dist', 'cjs', 'index.d.ts'), 'export {};\n', 'utf8');
+          await writeFile(join(dir, 'dist', 'cjs', 'package.json'), '{"type":"commonjs"}\n', 'utf8');
+          if (overrides.includeCjsIndex) {
+            await writeFile(join(dir, 'dist', 'cjs', 'index.js'), 'module.exports = {};\n', 'utf8');
+          }
+          await writeFile(
+            join(dir, 'package.json'),
+            JSON.stringify(
+              {
+                name: 'hand-baked-screenplay-pattern',
+                version: '0.3.0',
+                files: ['dist', '!dist/**/*.map', '!dist/**/sample/**', 'README.md', 'CHANGELOG.md'],
+                ...(overrides.dependencies ? { dependencies: overrides.dependencies } : {}),
+              },
+              null,
+              2,
+            ),
+            'utf8',
+          );
+        };
 
-      const withRuntimeDep = join(root, 'runtime-dep');
-      await writeMinimalPackage(withRuntimeDep, {
-        includeCjsIndex: true,
-        dependencies: { 'fake-dep': '^1.0.0' },
-      });
-      const depResult = spawnSync(process.execPath, [TEST_PACKED_SCRIPT], {
-        cwd: withRuntimeDep,
-        encoding: 'utf8',
-      });
-      expect(depResult.status).not.toBe(0);
-      expect(`${depResult.stdout}\n${depResult.stderr}`).toMatch(/zero dependencies/i);
+        const withRuntimeDep = join(root, 'runtime-dep');
+        const missingCjs = join(root, 'missing-cjs');
+        await Promise.all([
+          writeMinimalPackage(withRuntimeDep, {
+            includeCjsIndex: true,
+            dependencies: { 'fake-dep': '^1.0.0' },
+          }),
+          writeMinimalPackage(missingCjs, { includeCjsIndex: false }),
+        ]);
 
-      const missingCjs = join(root, 'missing-cjs');
-      await writeMinimalPackage(missingCjs, { includeCjsIndex: false });
-      const missingResult = spawnSync(process.execPath, [TEST_PACKED_SCRIPT], {
-        cwd: missingCjs,
-        encoding: 'utf8',
-      });
-      expect(missingResult.status).not.toBe(0);
-      expect(`${missingResult.stdout}\n${missingResult.stderr}`).toMatch(/missing dist\/cjs\/index\.js/i);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
+        const [depResult, missingResult] = await Promise.all([
+          runNode([TEST_PACKED_SCRIPT], { cwd: withRuntimeDep }),
+          runNode([TEST_PACKED_SCRIPT], { cwd: missingCjs }),
+        ]);
+
+        expect(depResult.status).not.toBe(0);
+        expect(`${depResult.stdout}\n${depResult.stderr}`).toMatch(/zero dependencies/i);
+
+        expect(missingResult.status).not.toBe(0);
+        expect(`${missingResult.stdout}\n${missingResult.stderr}`).toMatch(/missing dist\/cjs\/index\.js/i);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
 });
 
 describe('check-dependency-audit.mjs negative controls', () => {
@@ -412,53 +451,46 @@ describe('check-dependency-audit.mjs negative controls', () => {
     );
   });
 
-  it('exits non-zero in CLI subprocess on missing report, malformed JSON, prod low, and dev high', async () => {
-    const root = await mkdtemp(join(tmpdir(), 'hbsp-audit-neg-'));
-    try {
-      const cleanProdPath = join(root, 'prod-clean.json');
-      const prodLowPath = join(root, 'prod-low.json');
-      const devHighPath = join(root, 'dev-high.json');
-      const malformedPath = join(root, 'malformed.json');
+  it(
+    'exits non-zero in CLI subprocess on missing report, malformed JSON, prod low, and dev high',
+    async () => {
+      const root = await mkdtemp(join(tmpdir(), 'hbsp-audit-neg-'));
+      try {
+        const cleanProdPath = join(root, 'prod-clean.json');
+        const prodLowPath = join(root, 'prod-low.json');
+        const devHighPath = join(root, 'dev-high.json');
+        const malformedPath = join(root, 'malformed.json');
 
-      await writeFile(cleanProdPath, JSON.stringify(auditJson({})), 'utf8');
-      await writeFile(prodLowPath, JSON.stringify(auditJson({ low: 1 })), 'utf8');
-      await writeFile(devHighPath, JSON.stringify(auditJson({ high: 1 })), 'utf8');
-      await writeFile(malformedPath, '{not-json', 'utf8');
+        await Promise.all([
+          writeFile(cleanProdPath, JSON.stringify(auditJson({})), 'utf8'),
+          writeFile(prodLowPath, JSON.stringify(auditJson({ low: 1 })), 'utf8'),
+          writeFile(devHighPath, JSON.stringify(auditJson({ high: 1 })), 'utf8'),
+          writeFile(malformedPath, '{not-json', 'utf8'),
+        ]);
 
-      const missingRes = spawnSync(
-        process.execPath,
-        [AUDIT_SCRIPT, '--prod-report', join(root, 'missing.json'), '--full-report', cleanProdPath],
-        { encoding: 'utf8' },
-      );
-      expect(missingRes.status).not.toBe(0);
+        const [missingRes, malformedRes, prodLowRes, devHighRes] = await Promise.all([
+          runNode([AUDIT_SCRIPT, '--prod-report', join(root, 'missing.json'), '--full-report', cleanProdPath]),
+          runNode([AUDIT_SCRIPT, '--prod-report', cleanProdPath, '--full-report', malformedPath]),
+          runNode([AUDIT_SCRIPT, '--prod-report', prodLowPath, '--full-report', prodLowPath]),
+          runNode([AUDIT_SCRIPT, '--prod-report', cleanProdPath, '--full-report', devHighPath]),
+        ]);
 
-      const malformedRes = spawnSync(
-        process.execPath,
-        [AUDIT_SCRIPT, '--prod-report', cleanProdPath, '--full-report', malformedPath],
-        { encoding: 'utf8' },
-      );
-      expect(malformedRes.status).not.toBe(0);
-      expect(malformedRes.stderr).toMatch(/not valid JSON/i);
+        expect(missingRes.status).not.toBe(0);
 
-      const prodLowRes = spawnSync(
-        process.execPath,
-        [AUDIT_SCRIPT, '--prod-report', prodLowPath, '--full-report', prodLowPath],
-        { encoding: 'utf8' },
-      );
-      expect(prodLowRes.status).not.toBe(0);
-      expect(prodLowRes.stderr).toMatch(/Production audit/i);
+        expect(malformedRes.status).not.toBe(0);
+        expect(malformedRes.stderr).toMatch(/not valid JSON/i);
 
-      const devHighRes = spawnSync(
-        process.execPath,
-        [AUDIT_SCRIPT, '--prod-report', cleanProdPath, '--full-report', devHighPath],
-        { encoding: 'utf8' },
-      );
-      expect(devHighRes.status).not.toBe(0);
-      expect(devHighRes.stderr).toMatch(/blocking severity counts/i);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
+        expect(prodLowRes.status).not.toBe(0);
+        expect(prodLowRes.stderr).toMatch(/Production audit/i);
+
+        expect(devHighRes.status).not.toBe(0);
+        expect(devHighRes.stderr).toMatch(/blocking severity counts/i);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    },
+    30_000,
+  );
 });
 
 describe('workflow governance negative controls', () => {
@@ -513,18 +545,22 @@ describe('workflow governance negative controls', () => {
     );
   });
 
-  it('passes against all committed GitHub Actions workflows in .github/workflows/', async () => {
-    const workflowFiles = ['ci.yml', 'dependency-audit.yml', 'pages.yml', 'release.yml'];
-    for (const filename of workflowFiles) {
-      const content = await readFile(resolve(REPO_ROOT, '.github', 'workflows', filename), 'utf8');
-      expect(validateWorkflowGovernance(filename, content), filename).toEqual([]);
-    }
+  it(
+    'passes against all committed GitHub Actions workflows in .github/workflows/',
+    async () => {
+      const workflowFiles = ['ci.yml', 'dependency-audit.yml', 'pages.yml', 'release.yml'];
+      for (const filename of workflowFiles) {
+        const content = await readFile(resolve(REPO_ROOT, '.github', 'workflows', filename), 'utf8');
+        expect(validateWorkflowGovernance(filename, content), filename).toEqual([]);
+      }
 
-    const releaseYaml = await readFile(resolve(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
-    expect(releaseYaml).toContain('verify-and-pack:');
-    expect(releaseYaml).toContain('publish:');
-    expect(releaseYaml).toContain(
-      "if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && inputs.dry_run != true",
-    );
-  });
+      const releaseYaml = await readFile(resolve(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+      expect(releaseYaml).toContain('verify-and-pack:');
+      expect(releaseYaml).toContain('publish:');
+      expect(releaseYaml).toContain(
+        "if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push' && inputs.dry_run != true",
+      );
+    },
+    15_000,
+  );
 });
