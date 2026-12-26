@@ -7,6 +7,13 @@
 
 # Hand-Baked Screenplay Pattern — Backlog
 
+**Version:** 23 - **HBSP-36 MERGED & VERIFIED; RESTING** (2026-12-26): owner merged
+[PR #63](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/pull/63) at `main@32cf241`;
+exact-head `main` [CI run 51967257255](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/actions/runs/51967257255)
+(Node 20/22/24 + Stryker mutation) and [Pages run 51967257181](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/actions/runs/51967257181)
+passed; live sample report verified HTTP `200` (`7,009` B). `HBSP-36 v1` marked `implemented`;
+immutable `v0.3.0` stays frozen (`H-2(a)`); `0` outstanding items remain.
+
 **Version:** 22 - **HBSP-36 IMPLEMENTED (PR branch, awaiting owner merge)** (2026-12-23): consolidated
 `XPS-01` Tranche 3 remediation closing candidate **HBSP-C1** and every actionable finding (`Risks 1-7`)
 from the Antigravity Gemini 4 v1 code review (PR #62). Cleared all 12 fixable live dev-toolchain
@@ -411,7 +418,7 @@ status to GREEN without mutating `v0.3.0`.
 (merged at `6ab0feb`). Added `README.md#development-workflow`, local plan template
 `docs/templates/implementation-plan.template.md`, and `docs/implementation-plans/_index.md`.
 
-#### HBSP-36: XPS-01 Tranche 3 remediation, dev-toolchain security, core correctness, packaging and CI hardening (closes HBSP-C1) - Score: 21 - IMPLEMENTED 2026-12-23 (PR pending owner merge)
+#### HBSP-36: XPS-01 Tranche 3 remediation, dev-toolchain security, core correctness, packaging and CI hardening (closes HBSP-C1) - Score: 21 - COMPLETE 2026-12-26 (PR #63, main@32cf241)
 
 **Priority Score:** Security Impact (8) + Breakage Probability (7) + Maintenance Burden (6) = **21 points**
 
@@ -445,8 +452,9 @@ status to GREEN without mutating `v0.3.0`.
 - [x] Reconcile `docs/backlog.md` (v22), `CHANGELOG.md` (`[Unreleased]`), `README.md`,
       `docs/releasing.md`, `docs/README.md`, implementation log and walkthrough.
 
-**Status:** IMPLEMENTED 2026-12-23 on branch `maint/hbsp-36-xps-01-tranche-3-remediation` (awaiting
-owner merge and post-merge exact-main verification). `npm run verify` green at **20 files / 165 tests**
+**Status:** COMPLETE 2026-12-26 via [PR #63](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/pull/63)
+(`main@32cf241`; exact-head `main` `CI` `51967257255` and `Pages` `51967257181` passed; live sample
+report HTTP `200`, `7,009` B). `npm run verify` green at **20 files / 165 tests**
 (96.52% stmts / 91.80% branch / 97.56% funcs / 96.75% lines), `npm run audit:ci` green (`0` prod /
 `0` Critical / `0` High / `3` dev-only moderate under `DAP-001`), packed tarball verified at `181`
 files (`0` `*.map`, `0` `sample/`, `0` runtime `dependencies`), and `npm run report:sample` byte-stable
