@@ -1,15 +1,15 @@
 ---
 version: 1
 created: 2026-12-23T10:49Z
-updated: 2026-12-23T14:10Z
+updated: 2026-12-26T15:30Z
 project: hand-baked-screenplay-pattern
 type: implementation-plan
 item: HBSP-36
-status: approved
+status: implemented
 approved: 2026-12-23
 approved-by: Gary Brooks
 merge-authority: owner
-delivered: pending
+delivered: 2026-12-26
 language: en-GB
 ---
 
@@ -303,4 +303,4 @@ Approved by the project owner (**Gary Brooks**) on `2026-12-23` for **`HBSP-36 v
 
 ## Outcome
 
-Approved on `2026-12-23` (`H-1(a)`, `H-2(a)`, `H-3(a)`, `H-4(a)`); implementation in progress.
+Implemented, merged on owner authority in [PR #63](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/pull/63) at `main@32cf241` (`2026-12-26`), and verified green on exact-head `main` (`CI` run [`51967257255`](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/actions/runs/51967257255) PASS, `Pages` run [`51967257181`](https://github.com/NeoCognitus70/hand-baked-screenplay-pattern/actions/runs/51967257181) PASS; live sample report HTTP `200`, `7,009` B at <https://neocognitus70.github.io/hand-baked-screenplay-pattern/>). Immutable `v0.3.0` release remains frozen (`H-2(a)`); `0` open items remain.
