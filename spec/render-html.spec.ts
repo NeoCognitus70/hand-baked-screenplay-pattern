@@ -215,4 +215,21 @@ describe('renderHtml', () => {
     expect(html).not.toContain('expected <b> but got </b>');
     expect(html).toContain('expected &lt;b&gt; but got &lt;/b&gt;');
   });
+
+  it('adds button type and accessible label on scene toggles and singularises 1 scene', () => {
+    const singleHtml = renderHtml(report({ total: 1, succeeded: 1, failed: 0, scenes: [scene()] }));
+    expect(singleHtml).toContain(
+      '<button type="button" class="toggle" aria-expanded="true" aria-label="Toggle scene details">',
+    );
+    expect(singleHtml).toContain('<b>1</b> scene ');
+    expect(singleHtml).not.toContain('<b>1</b> scenes');
+
+    const zeroHtml = renderHtml(report({ total: 0, succeeded: 0, failed: 0, scenes: [] }));
+    expect(zeroHtml).toContain('<b>0</b> scenes');
+  });
+
+  it('guards non-finite finishedAt timestamps instead of throwing RangeError', () => {
+    const html = renderHtml(report({ finishedAt: Number.NaN }));
+    expect(html).toContain('finished invalid timestamp');
+  });
 });

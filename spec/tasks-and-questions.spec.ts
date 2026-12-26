@@ -72,5 +72,42 @@ describe('Question and Answerable', () => {
       Promise.resolve(7),
     );
     await expect(actor.answer(nested)).resolves.toBe(7);
+
+    const asyncNested = Question.about('outer async question', async () =>
+      Question.about('inner question', () => 42),
+    );
+    await expect(actor.answer(asyncNested as unknown as Promise<number>)).resolves.toBe(42);
+
+    const structuralQuestionLike = {
+      answeredBy: () => 42,
+      toString: () => 'structural question',
+    };
+    await expect(
+      actor.answer(Promise.resolve(structuralQuestionLike) as unknown as Promise<number>),
+    ).resolves.toBe(42);
+
+    const rejectingInner = Question.about('outer rejecting question', async () =>
+      Question.about('inner rejecting question', () => Promise.reject(new Error('inner boom'))),
+    );
+    await expect(actor.answer(rejectingInner as unknown as Promise<number>)).rejects.toThrow(
+      'inner boom',
+    );
+  });
+
+  it('normalises falsy empty-string throws identically on activity:fails', async () => {
+    const crew = new RecordingCrew();
+    const stage = new Stage(Cast.whereEveryoneCan());
+    stage.assign(crew);
+
+    const throwsEmpty = Interaction.where('#actor throws empty string', () => {
+      throw '';
+    });
+
+    await expect(stage.actor('Grace').attemptsTo(throwsEmpty)).rejects.toBe('');
+    const failEvent = crew.events.find((event) => event.type === 'activity:fails');
+    expect(failEvent).toBeDefined();
+    expect(failEvent?.type === 'activity:fails' ? failEvent.error.message : '').toBe(
+      'a falsy value was thrown (empty string)',
+    );
   });
 });

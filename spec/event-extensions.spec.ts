@@ -136,7 +136,7 @@ describe('execution extension envelope', () => {
 
     expect(lines).toEqual(['Lin begins: #actor checks the result']);
 
-    const writer = vi.fn<Parameters<ReportWriter>, void>();
+    const writer = vi.fn<ReportWriter>();
     const htmlReporter = HtmlReporter.storingReportsAt().withWriter(writer);
     htmlReporter.notifyOf({
       type: 'scene:starts',

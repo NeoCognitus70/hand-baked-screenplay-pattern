@@ -13,6 +13,7 @@ import type {
   PerformsActivities,
   UsesAbilities,
 } from './capabilities.js';
+import { Outcome } from './Outcome.js';
 import { isQuestionLike } from './Question.js';
 import type { Stage } from './Stage.js';
 
@@ -80,11 +81,12 @@ export class Actor
         await activity.performAs(this);
         this.stage.announce({ type: 'activity:finishes', actor: this.name, activity: description });
       } catch (error) {
+        const outcome = Outcome.fromError(error);
         this.stage.announce({
           type: 'activity:fails',
           actor: this.name,
           activity: description,
-          error: error instanceof Error ? error : new Error(String(error)),
+          error: outcome.status === 'failure' ? outcome.error : new Error(String(error)),
         });
         throw error;
       }
@@ -92,12 +94,11 @@ export class Actor
   }
 
   async answer<T>(answerable: Answerable<T>): Promise<T> {
-    if (isQuestionLike<Promise<T> | T>(answerable)) {
-      return this.answer(answerable.answeredBy(this));
+    const resolved = await answerable;
+    if (isQuestionLike<Answerable<T>>(resolved)) {
+      return this.answer(resolved.answeredBy(this));
     }
-    // A plain value or a Promise: an async method resolves either identically,
-    // so no Promise-specific branch is needed here.
-    return answerable;
+    return resolved as T;
   }
 
   toString(): string {

@@ -23,7 +23,7 @@ function formatDuration(ms: number): string {
 
 /** Renders an epoch-millisecond timestamp as an ISO-8601 string. */
 function formatTimestamp(ms: number): string {
-  return new Date(ms).toISOString();
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : 'invalid timestamp';
 }
 
 /**
@@ -103,7 +103,7 @@ function renderScene(scene: SceneReport): string {
   return [
     `<section class="scene ${cls}">`,
     '<header class="scene-header">',
-    `<button class="toggle" aria-expanded="true">▾</button>`,
+    `<button type="button" class="toggle" aria-expanded="true" aria-label="Toggle scene details">▾</button>`,
     `<h2 class="scene-name">${escapeHtml(scene.name)}</h2>`,
     statusPill(scene.outcome),
     `<span class="duration">${formatDuration(scene.durationMs)}</span>`,
@@ -196,6 +196,7 @@ const SUMMARY: Record<RunReport['status'], { class: string; headline: string }> 
 export function renderHtml(report: RunReport): string {
   const { class: summaryClass, headline } = SUMMARY[report.status];
   const scenes = report.scenes.map(renderScene).join('');
+  const sceneLabel = report.total === 1 ? 'scene' : 'scenes';
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -208,7 +209,7 @@ export function renderHtml(report: RunReport): string {
 <body>
 <div class="summary ${summaryClass}">
 <h1>${headline}</h1>
-<p class="counts"><b>${report.total}</b> scenes — <b>${report.succeeded}</b> passed, <b>${report.failed}</b> failed</p>
+<p class="counts"><b>${report.total}</b> ${sceneLabel} — <b>${report.succeeded}</b> passed, <b>${report.failed}</b> failed</p>
 <p class="meta">Duration ${formatDuration(report.durationMs)} · finished ${formatTimestamp(report.finishedAt)}</p>
 </div>
 ${scenes}

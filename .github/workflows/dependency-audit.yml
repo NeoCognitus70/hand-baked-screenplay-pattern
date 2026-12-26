@@ -1,0 +1,68 @@
+name: Dependency audit
+
+on:
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/dependency-audit.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'docs/dependency-audit-policy.md'
+      - 'scripts/check-dependency-audit.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    name: Dependency audit (Node 24)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Capture npm audit JSON reports
+        shell: bash
+        run: |
+          mkdir -p reports/audit
+          npm audit --package-lock-only --omit=dev --json > reports/audit/npm-audit-prod.json || true
+          npm audit --package-lock-only --json > reports/audit/npm-audit-full.json || true
+
+      - name: Evaluate audit policy (fail-closed)
+        shell: bash
+        run: |
+          set -euo pipefail
+          status=0
+          node scripts/check-dependency-audit.mjs \
+            --prod-report reports/audit/npm-audit-prod.json \
+            --full-report reports/audit/npm-audit-full.json \
+            --summary reports/audit/summary.md || status=$?
+          if [ -f reports/audit/summary.md ]; then
+            cat reports/audit/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: dependency-audit-reports
+          path: reports/audit/
+          if-no-files-found: error
+          retention-days: 7

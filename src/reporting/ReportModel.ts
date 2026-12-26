@@ -59,10 +59,12 @@ export interface RunReport {
 function interruptOpenActivities(
   openActivities: Map<string, ActivityReport[]>,
   closedAt: number,
-): void {
+): boolean {
+  let interrupted = false;
   for (const stack of openActivities.values()) {
     for (const activity of stack) {
-      activity.outcome = Outcome.from(
+      interrupted = true;
+      activity.outcome = Outcome.fromError(
         new Error(
           `Activity "${activity.description}" started but never finished — the enclosing scene closed while it was still open (interrupted)`,
         ),
@@ -70,6 +72,7 @@ function interruptOpenActivities(
       activity.durationMs = Math.max(0, closedAt - activity.startedAt);
     }
   }
+  return interrupted;
 }
 
 /**
@@ -79,7 +82,7 @@ function interruptOpenActivities(
  * two call sites produce an accurate message rather than a generic one.
  */
 function interruptScene(scene: SceneReport, closedAt: number, reason: string): void {
-  scene.outcome = Outcome.from(
+  scene.outcome = Outcome.fromError(
     new Error(`Scene "${scene.name}" started but never finished — ${reason} (interrupted)`),
   );
   scene.durationMs = Math.max(0, closedAt - scene.startedAt);
@@ -168,20 +171,29 @@ export function buildReport(events: DomainEvent[]): RunReport {
         const activity = openActivities.get(event.actor)?.pop();
         if (!activity) break; // orphan: nothing open for this actor
         activity.durationMs = Math.max(0, event.timestamp - activity.startedAt);
-        activity.outcome = Outcome.from(event.error);
+        activity.outcome = Outcome.fromError(event.error);
         break;
       }
 
-      case 'scene:finishes':
+      case 'scene:finishes': {
         if (!currentScene) break; // orphan: no open scene
         // The scene itself got a real outcome from the event, but any activity still
-        // open on its stack did not — close those as interrupted, not left passing.
-        interruptOpenActivities(openActivities, event.timestamp);
-        currentScene.outcome = event.outcome;
+        // open on its stack did not — close those as interrupted, and promote a
+        // successful scene outcome to failed so it cannot mask interrupted work.
+        const interrupted = interruptOpenActivities(openActivities, event.timestamp);
+        currentScene.outcome =
+          interrupted && Outcome.isSuccessful(event.outcome)
+            ? Outcome.fromError(
+                new Error(
+                  `Scene "${currentScene.name}" finished while one or more activities were still open (interrupted)`,
+                ),
+              )
+            : event.outcome;
         currentScene.durationMs = Math.max(0, event.timestamp - currentScene.startedAt);
         currentScene = undefined;
         openActivities = new Map();
         break;
+      }
 
       case 'test-run:finishes':
         runFinishedAt = event.timestamp;

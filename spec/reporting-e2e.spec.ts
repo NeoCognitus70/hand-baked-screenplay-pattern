@@ -3,6 +3,7 @@ import {
   Cast,
   Ensure,
   HtmlReporter,
+  Interaction,
   LastResponse,
   MakeRequests,
   Send,
@@ -109,7 +110,36 @@ describe('Reporting — end-to-end through the public API', () => {
     // throw is a genuine failure: 1 scene, 0 passed, 1 failed.
     expect(html).not.toContain('All scenes passed');
     expect(html).toContain('class="summary fail"');
-    expect(html).toContain('<b>1</b> scenes — <b>0</b> passed, <b>1</b> failed');
+    expect(html).toContain('<b>1</b> scene — <b>0</b> passed, <b>1</b> failed');
     expect(html).toContain('<section class="scene scene-fail">');
+  });
+
+  it('normalises an empty-string throw from an activity without rendering an empty error block', async () => {
+    let captured: { filePath: string; html: string } | undefined;
+    engage(Cast.whereEveryoneCan());
+    assign(
+      HtmlReporter.storingReportsAt('./report').withWriter((filePath, html) => {
+        captured = { filePath, html };
+      }),
+    );
+
+    const throwsEmpty = Interaction.where('#actor throws empty string', () => {
+      throw '';
+    });
+
+    await expect(
+      scene('Ada hits an empty-string throw', async () => {
+        await actorCalled('Ada').attemptsTo(throwsEmpty);
+      }),
+    ).rejects.toBe('');
+
+    testRunFinishes();
+
+    expect(captured).toBeDefined();
+    const html = captured!.html;
+    expect(html).not.toContain('<div class="error-message"></div>');
+    const messageBlocks =
+      html.split('class="error-message">a falsy value was thrown (empty string)</div>').length - 1;
+    expect(messageBlocks).toBe(1);
   });
 });
